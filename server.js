@@ -1,97 +1,179 @@
+
 import express from "express";
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 
 dotenv.config();
-const app = express()
+
+const app = express();
+
+const port = process.env.PORT || 9500;
+const mongoUri = process.env.MONGO_URI;
+const dbName = process.env.DB_NAME;
+
+// Middleware
 app.use(express.json());
-const port = process.env.PORT||8000;
-const dburl = process.env.MONGO_URL;
-const dbname = process.env.DB_NAME;
 
-//connect to mongodb
-mongoose.connect(dburl, {dbName: dbname})
-  .then(() => {
-    console.log("Connected to MongoDB");
-  })
-  .catch((err) => {
-    console.error("connection failed:", err);
-  });
+// MongoDB Schema
 const movieSchema = new mongoose.Schema({
-    title: { type: String, required: true },
-    director: { type: String},
-    category: { type: String, required: true },
-    year: { type: Number, required: true }
+    title: {
+        type: String,
+        required: true
+    },
+    director: String,
+    category: {
+        type: String,
+        required: true
+    },
+    year: {
+        type: Number,
+        required: true
+    }
 });
-const Movie = mongoose.model('Movie', movieSchema, 'movie');
 
-//create a new movie
-app.post("/api/v1/movie",(req,res)=>{
-    const readMovie = req.body;
-    Movie.create(readMovie)
-        .then((result)=>{
-            res.status(200).json({message:"Movie created successfully", data:result});
-        })
-        .catch((err)=>{
-            res.status(500).json({message:"Failed to create movie"});
+// Model
+const Movie = mongoose.model("Movie", movieSchema);
+
+// CREATE Movie
+app.post("/api/v1/movies", async (req, res) => {
+    try {
+        const newMovie = await Movie.create(req.body);
+
+        res.status(201).json({
+            message: "Movie created successfully",
+            data: newMovie
         });
+    } catch (err) {
+        res.status(400).json({
+            message: "Movie creation failed",
+            error: err.message
+        });
+    }
 });
 
-//GET - Read all data /Read Movies by category
-app.get("/api/v1/movie",(req,res)=>{
-    const {category} = req.query;
-    let query = category ? {category}:{};
-    Movie.find(query).then((result)=>{
-        res.status(200).json({message:"Movies fetched successfully", data:result});
-    }).catch((err)=>{
-        res.status(500).json({message:"Problem in fetching movies"});
-    });
+// READ All Movies
+app.get("/api/v1/movies", async (req, res) => {
+    try {
+        const { category } = req.query;
+        const query = category ? { category } : {};
+
+        const movies = await Movie.find(query);
+
+        res.status(200).json({
+            message: "Movies fetched successfully",
+            data: movies
+        });
+    } catch (err) {
+        res.status(500).json({
+            message: "Movie fetching failed",
+            error: err.message
+        });
+    }
 });
 
-//GET - Read movie by ID
-app.get("/api/v1/movie/:id",(req,res)=>{
-    const {id} = req.params;
-    Movie.findById(id).then((result)=>{
-        res.status(200).json({message:"Movie details fetched successfully",data:result});
-    }).catch((err)=>{
-        res.status(500).json({message:"Problem in fetching movie details"});
-    });
-});
+// READ Movie by ID
+app.get("/api/v1/movies/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
 
-//PUT - Update movie by ID
-app.put("/api/v1/movie/:id",(req,res)=>{
-    const {id} = req.params;
-    const updatedMovie = req.body;
-    Movie.findByIdAndUpdate(id, updatedMovie, { new: true }).then((result)=>{
-        if(result){
-            res.status(200).json({message:"Movie updated successfully", data:result});
-        } else {
-            res.status(404).json({message:"Movie not found"});
+        const movie = await Movie.findById(id);
+
+        if (!movie) {
+            return res.status(404).json({
+                message: "Movie not found"
+            });
         }
-    }).catch((err)=>{
-        res.status(500).json({message:"Problem in updating movie"});
-    });
+
+        res.status(200).json({
+            message: "Movie details fetched successfully",
+            data: movie
+        });
+    } catch (err) {
+        res.status(400).json({
+            message: "Movie fetching failed",
+            error: err.message
+        });
+    }
 });
 
-//DELETE - Delete movie by ID
-app.delete("/api/v1/movie/:id",(req,res)=>{
-    const {id} = req.params;
-    Movie.findByIdAndDelete(id).then((result)=>{
-        if(result){
-            res.status(200).json({message:"Movie deleted successfully", data:result});
-        } else {
-            res.status(404).json({message:"Movie not found"});
+// UPDATE Movie by ID
+app.put("/api/v1/movies/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const updatedMovie = await Movie.findByIdAndUpdate(
+            id,
+            req.body,
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!updatedMovie) {
+            return res.status(404).json({
+                message: "Movie not found"
+            });
         }
-    }).catch((err)=>{
-        res.status(500).json({message:"Problem in deleting movie"});
-    });
+
+        res.status(200).json({
+            message: "Movie details updated successfully",
+            data: updatedMovie
+        });
+    } catch (err) {
+        res.status(400).json({
+            message: "Movie update failed",
+            error: err.message
+        });
+    }
 });
 
-//Test Route
-app.get("/",(req,res)=>{
-    res.status(200).json({message:"Movie APi server running"});
+// DELETE Movie by ID
+app.delete("/api/v1/movies/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const deletedMovie = await Movie.findByIdAndDelete(id);
+
+        if (!deletedMovie) {
+            return res.status(404).json({
+                message: "Movie not found"
+            });
+        }
+
+        res.status(200).json({
+            message: "Movie deleted successfully",
+            data: deletedMovie
+        });
+    } catch (err) {
+        res.status(400).json({
+            message: "Movie deletion failed",
+            error: err.message
+        });
+    }
 });
 
-app.listen(port,()=>{
-    console.log(`server is running on http://localhost:${port}`);
-})
+// Start Server after MongoDB connection
+const startServer = async () => {
+    try {
+        if (!mongoUri || !dbName) {
+            throw new Error("MONGO_URI or DB_NAME is missing in .env");
+        }
+
+        await mongoose.connect(mongoUri, {
+            dbName: dbName
+        });
+
+        console.log("Connected to MongoDB successfully");
+
+        app.listen(port, () => {
+            console.log(`Server running at http://localhost:${port}`);
+        });
+
+    } catch (err) {
+        console.error("MongoDB connection failed:", err.message);
+        process.exit(1);
+    }
+};
+
+startServer();
